@@ -6,14 +6,27 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.get("/", (req, res) => {
+    res.send("Number Guessing Game Backend is Running!");
+});
+// Create scores table
+async function createTable() {
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS scores (
+            id SERIAL PRIMARY KEY,
+            player_name VARCHAR(100) NOT NULL,
+            attempts INTEGER NOT NULL
+        )
+    `);
+}
 
 // Test database
 app.get("/test-db", async (req, res) => {
     try {
         await db.query("SELECT 1");
-        res.send("MySQL Connected Successfully!");
+        res.send("PostgreSQL Connected Successfully!");
     } catch (error) {
-        res.status(500).send(error.message);
+        res.status(500).json({ message: "Database connection failed" });
     }
 });
 
@@ -35,7 +48,7 @@ app.post("/scores", async (req, res) => {
 
     try {
         await db.query(
-            "INSERT INTO scores (player_name, attempts) VALUES (?, ?)",
+            "INSERT INTO scores (player_name, attempts) VALUES ($1, $2)",
             [player_name.trim(), attempts]
         );
 
@@ -43,30 +56,32 @@ app.post("/scores", async (req, res) => {
             message: "Score Saved Successfully!"
         });
     } catch (error) {
-        console.error(error.message);
-        res.status(500).json({
-            message: "Score not saved"
-        });
+        res.status(500).json({ message: "Score not saved" });
     }
 });
 
 // Get all scores
 app.get("/scores", async (req, res) => {
     try {
-        const [rows] = await db.query(
+        const result = await db.query(
             "SELECT * FROM scores ORDER BY attempts ASC"
         );
 
-        res.json(rows);
+        res.json(result.rows);
     } catch (error) {
-        res.status(500).json({
-            message: "Database error"
-        });
+        res.status(500).json({ message: "Database error" });
     }
 });
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+createTable()
+    .then(() => {
+        app.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
+        });
+    })
+    .catch((error) => {
+        console.error("Database initialization failed:", error.message);
+        process.exit(1);
+    });
