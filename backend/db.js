@@ -1,10 +1,11 @@
-const mysql = require("mysql2/promise");
 
-const db = mysql.createPool({
-    host: "localhost",
-    user: "root",
-    password: "",
-    database: "game_db"
+const { Pool } = require("pg");
+
+const db = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: {
+        rejectUnauthorized: false
+    }
 });
 
 module.exports = db;
